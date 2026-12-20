@@ -1,0 +1,28 @@
+# Seed list. Slugs are the bit in the company's careers URL, e.g.
+#   boards.greenhouse.io/<slug>   jobs.lever.co/<slug>   jobs.ashbyhq.com/<slug>
+# I could not check these against the live sites, so run:  python -m jobagent.main --check-slugs
+# Wrong slugs are skipped harmlessly. Add the companies you actually care about.
+greenhouse:
+  - stripe
+  - databricks
+  - cloudflare
+  - gitlab
+  - airbnb
+  - elastic
+  - twilio
+  - mongodb
+  - datadog
+  - okta
+lever:
+  - spotify
+  - palantir
+  - cred
+  - meesho
+  - paytm
+  # EU-hosted Lever boards need:  - {slug: some-company, region: eu}
+ashby:
+  - notion
+  - ramp
+  - openai
+  - linear
+  - snowflake

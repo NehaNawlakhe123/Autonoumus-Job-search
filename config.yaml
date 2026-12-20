@@ -1,0 +1,33 @@
+# Everything you are likely to tune lives here.
+
+my_years: 13                    # your years of experience
+salary_floor_lpa: 40            # change anytime
+include_undisclosed_salary: true  # keep jobs that don't show a salary (flagged in the comment)
+exp_stretch_years: 3            # skip roles asking for more than my_years + this
+exp_top_below: 8                # skip roles whose top experience figure is below this (too junior)
+
+# Used to convert foreign salaries to INR. Update now and then.
+fx_to_inr: {INR: 1, USD: 88, EUR: 95, GBP: 110}
+
+# Freshness
+max_age_hours: 5
+fill_to_min: true               # if fewer than min_results, widen the window (never relaxes India/exp/salary rules)
+fallback_windows_hours: [24, 72]
+min_results: 10
+max_results: 50
+
+# Title rules (regex fragments, matched as whole words). A title needs one word from each group.
+title_role_words: ["qa", "quality", "test(?:ing)?", "sdet", "qe", "automation"]
+title_level_words: ["manager", "lead", "head", "director", "principal", "architect", "vp", "vice president", "staff"]
+title_exclude_words: ["intern", "internship", "trainee", "junior", "fresher", "graduate"]
+
+# Words from your profile; more hits in the job text = higher rank.
+profile_keywords: ["playwright", "typescript", "selenium", "cypress", "python", "ci/cd", "github actions",
+                   "jenkins", "docker", "kubernetes", "test automation", "test strategy", "quality engineering",
+                   "llm", "ai", "agentic", "api testing", "leadership", "mentoring"]
+min_profile_keyword_hits: 2  # reviewer agent requires at least this many matching profile terms
+
+# Output
+email_to: navlakhe.17@gmail.com
+sheet_tab: Jobs
+state_db: state/jobs.db

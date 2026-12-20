@@ -1,0 +1,212 @@
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+
+import pytest
+import yaml
+
+from jobagent import main as agent
+from jobagent.collectors import ashby, greenhouse, lever
+from jobagent.filters import evaluate, india_status, title_ok
+from jobagent.models import Job
+from jobagent.parsing import LAKH, parse_experience, parse_salary
+from jobagent.select import Candidate, select
+from jobagent.filters import Verdict
+from jobagent.reviewer import review_candidates
+
+CFG = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), "..", "config.yaml"), encoding="utf-8"))
+NOW = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+
+
+# ---- salary ----
+@pytest.mark.parametrize("text,expected", [
+    ("CTC: 40-55 LPA", (40 * LAKH, 55 * LAKH)),
+    ("₹45L - ₹60L per annum", (45 * LAKH, 60 * LAKH)),
+    ("up to 50 lakhs", (50 * LAKH, 50 * LAKH)),
+    ("INR 4,500,000 - 6,000,000", (4_500_000, 6_000_000)),
+    ("₹3,00,000 per month", (3_600_000, 3_600_000)),
+    ("$150,000 - $180,000", (150_000 * 88, 180_000 * 88)),
+    ("pay range 120k-140k USD $120k - $140k", (120_000 * 88, 140_000 * 88)),
+    ("1.2-1.5 crore", (1.2 * 10_000_000, 1.5 * 10_000_000)),
+])
+def test_salary_found(text, expected):
+    lo, hi = parse_salary(text)
+    assert lo == pytest.approx(expected[0]) and hi == pytest.approx(expected[1])
+
+
+@pytest.mark.parametrize("text", [
+    "", "Competitive salary", "We raised $10 million", "5-8 years of experience", "Level 2L support", "2 lakhs users",
+])
+def test_salary_not_found(text):
+    assert parse_salary(text) is None
+
+
+# ---- experience ----
+@pytest.mark.parametrize("text,expected", [
+    ("10+ years of experience in QA", (10, None)),
+    ("5-8 years of relevant experience", (5, 8)),
+    ("5 to 8 yrs experience", (5, 8)),
+    ("3 years experience with Playwright. 12+ years of total experience.", (12, None)),
+    ("We were founded 15 years ago", (None, None)),
+    ("", (None, None)),
+])
+def test_experience(text, expected):
+    assert parse_experience(text) == expected
+
+
+# ---- titles / India ----
+@pytest.mark.parametrize("title,ok", [
+    ("Director of Quality Engineering", True),
+    ("QA Manager", True), ("Head of QA", True), ("Principal SDET", True),
+    ("Test Automation Architect", True), ("Engineering Manager, Quality", True),
+    ("Senior SDET", False), ("QA Intern", False), ("Product Manager", False),
+    ("Junior QA Lead", False), ("Headcount Analyst", False),
+])
+def test_title(title, ok):
+    assert title_ok(title, CFG) is ok
+
+
+def J(**kw):
+    base = dict(source="greenhouse", company="Acme", job_id="1", title="QA Manager", location="Bengaluru, India",
+                url="https://x/apply", description="10+ years of experience.", posted_at=NOW - timedelta(hours=2),
+                posted_is_reliable=True)
+    base.update(kw)
+    return Job(**base)
+
+
+@pytest.mark.parametrize("loc,desc,expected", [
+    ("Bengaluru, India", "", "yes"),
+    ("San Francisco; Pune", "", "yes"),
+    ("Indianapolis, IN", "", "no"),
+    ("Remote", "", "maybe"),
+    ("Remote - US", "Must be authorized to work in the United States", "no"),
+    ("London", "", "no"),
+])
+def test_india(loc, desc, expected):
+    assert india_status(J(location=loc, description=desc)) == expected
+
+
+# ---- evaluate ----
+def test_pass_with_undisclosed_salary():
+    v = evaluate(J(), CFG)
+    assert v.ok and v.salary is None
+
+
+def test_salary_below_floor_dropped():
+    assert evaluate(J(description="10+ years of experience. CTC 25-30 LPA"), CFG).drop_reason == "salary"
+
+
+def test_salary_floor_is_configurable():
+    cfg = {**CFG, "salary_floor_lpa": 20}
+    assert evaluate(J(description="10+ years of experience. CTC 25-30 LPA"), cfg).ok
+
+
+def test_undisclosed_can_be_dropped():
+    cfg = {**CFG, "include_undisclosed_salary": False}
+    assert evaluate(J(), cfg).drop_reason == "salary_undisclosed"
+
+
+def test_too_junior_and_too_senior():
+    assert evaluate(J(description="3-5 years of experience"), CFG).drop_reason == "experience_too_low"
+    assert evaluate(J(description="25+ years of experience"), CFG).drop_reason == "experience_too_high"
+
+
+# ---- selection ----
+def cand(age, score=1):
+    return Candidate(J(job_id=str(age) + str(score)), Verdict(True, score=score), age, "posted")
+
+
+def test_strict_window_only_when_enough():
+    cfg = {**CFG, "min_results": 2}
+    out = select([cand(1), cand(2), cand(10)], cfg)
+    assert len(out) == 2 and all(c.window == 5 for c in out)
+
+
+def test_widens_when_short_but_not_beyond_needed():
+    cfg = {**CFG, "min_results": 3}
+    out = select([cand(1), cand(10), cand(30), cand(100)], cfg)
+    assert [c.age_hours for c in out] == [1, 10, 30]
+
+
+def test_cap_and_ranking():
+    cfg = {**CFG, "min_results": 1, "max_results": 2}
+    out = select([cand(1, 1), cand(2, 9), cand(3, 5)], cfg)
+    assert [c.verdict.score for c in out] == [9, 5]
+
+
+# ---- collectors (fixtures follow each ATS's documented shape) ----
+def test_greenhouse_parse():
+    data = {"jobs": [{"id": 7, "title": "QA Manager", "updated_at": "2026-12-20T10:00:00-05:00",
+                      "first_published": "2026-12-20T09:00:00Z", "location": {"name": "Pune"},
+                      "absolute_url": "https://boards.greenhouse.io/acme/jobs/7",
+                      "content": "&lt;p&gt;10+ years of experience&lt;/p&gt;"}]}
+    j = greenhouse.parse(data, "Acme")[0]
+    assert j.posted_is_reliable and j.location == "Pune" and "10+ years" in j.description and "<p>" not in j.description
+
+
+def test_lever_parse_with_salary():
+    data = [{"id": "a", "text": "Head of QA", "createdAt": int(NOW.timestamp() * 1000), "applyUrl": "https://jobs.lever.co/x/a/apply",
+             "categories": {"location": "Mumbai"}, "descriptionPlain": "12 years experience",
+             "salaryRange": {"min": 5000000, "max": 6000000, "currency": "INR", "interval": "per-year-salary"}}]
+    j = lever.parse(data, "X", {"INR": 1})[0]
+    assert j.url.endswith("/apply") and j.salary_max_inr == 6000000 and j.posted_at.year == 2026
+
+
+def test_ashby_parse_skips_unlisted():
+    data = {"jobs": [{"id": "1", "title": "QA Director", "isListed": False},
+                     {"id": "2", "title": "QA Director", "isListed": True, "location": "Remote",
+                      "publishedAt": "2026-12-20T08:00:00.000+00:00", "applyUrl": "https://jobs.ashbyhq.com/x/2/application",
+                      "compensation": {"compensationTierSummary": "₹50L – ₹70L"}}]}
+    jobs = ashby.parse(data, "X")
+    assert len(jobs) == 1 and parse_salary(jobs[0].salary_text)[1] == 70 * LAKH
+
+
+# ---- end to end with fake jobs and a temp DB ----
+def test_end_to_end_baseline_then_fresh(tmp_path, monkeypatch):
+    monkeypatch.setenv("STATE_DB", str(tmp_path / "jobs.db"))
+    old_undated = J(job_id="old", posted_at=None, posted_is_reliable=False)
+    run1 = agent.run({**CFG, "min_results": 1}, {}, dry_run=True, jobs=[old_undated], now=NOW)
+    assert run1 == []                                   # first run: undated jobs are baseline, not news
+
+    new_undated = J(job_id="new", title="Head of QA", posted_at=None, posted_is_reliable=False,
+                    description="Leadership for test automation, Playwright, and Selenium. 12 years experience.")
+    run2 = agent.run({**CFG, "min_results": 1}, {}, dry_run=True, jobs=[old_undated, new_undated],
+                     now=NOW + timedelta(hours=1))
+    assert [c.job.job_id for c in run2] == ["new"]      # only the job that appeared since is fresh
+
+
+# ---- final profile reviewer ----
+def test_reviewer_accepts_profile_match():
+    job = J(description="Lead test automation using Playwright, Selenium, and API testing. 12 years experience.")
+    candidate = Candidate(job, evaluate(job, CFG), 2, "posted")
+    accepted, funnel = review_candidates([candidate], CFG)
+    assert [c.job.job_id for c in accepted] == ["1"]
+    assert funnel["reviewer_profile_fit"] == 0
+
+
+def test_reviewer_rejects_weak_profile_match():
+    job = J(description="Marketing operations and campaign leadership.")
+    candidate = Candidate(job, evaluate(job, CFG), 2, "posted")
+    accepted, funnel = review_candidates([candidate], CFG)
+    assert accepted == []
+    assert funnel["reviewer_profile_fit"] == 1
+
+
+def test_reviewer_threshold_is_configurable():
+    job = J(description="Playwright test automation leadership.")
+    candidate = Candidate(job, evaluate(job, CFG), 2, "posted")
+    cfg = {**CFG, "min_profile_keyword_hits": 4}
+    accepted, funnel = review_candidates([candidate], cfg)
+    assert accepted == []
+    assert funnel["reviewer_profile_fit"] == 1
+
+
+def test_reviewer_does_not_readd_hard_filter_rejections():
+    job = J(description="25+ years of experience. Playwright and Selenium test automation leadership.")
+    verdict = evaluate(job, CFG)
+    candidate = Candidate(job, verdict, 2, "posted")
+    accepted, _ = review_candidates([candidate], CFG)
+    assert not verdict.ok
+    assert accepted == []
