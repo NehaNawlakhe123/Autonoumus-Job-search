@@ -109,10 +109,13 @@ def run(cfg, companies, dry_run=False, jobs=None, now=None):
         sheet.append_rows(rows, cfg["sheet_tab"])
     else:
         print("sheet skipped: GOOGLE_SERVICE_ACCOUNT_JSON / SHEET_ID not set")
-    mailer.send(cfg["email_to"], subject, body)
-    store.mark_digest_sent(digest_key, subject, now)
+    email_sent = mailer.send(cfg["email_to"], subject, body)
     store.record_shortlist(chosen, now)
-    store.mark_emitted([c.job.key for c in chosen], now)
+    if email_sent:
+        store.mark_digest_sent(digest_key, subject, now)
+        store.mark_emitted([c.job.key for c in chosen], now)
+    else:
+        print("email delivery incomplete: jobs remain retryable; review outputs/draft_email.txt")
     return chosen
 
 

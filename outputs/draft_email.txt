@@ -1,0 +1,29 @@
+From: [configure GMAIL_USER]
+To: navlakhe.17@gmail.com
+Subject: Job agent: 4 new matches (0 under 24h)
+
+Only 4 matches this run (target 10). Nothing was relaxed to pad the list.
+
+1. Snowflake - Lead Forward Deployed Engineer
+   Apply: https://jobs.ashbyhq.com/snowflake/ed2af114-3dd7-4f9d-8c26-24dd4b26a754/application
+   IN-Bangalore-MSO; IN-Pune
+   Posted ~5 days ago. Older than 24h, added to reach the minimum. Salary not disclosed. Experience asked: 10+ yrs. Profile matches: python, ai, llm, machine learning, agentic, rag, azure, aws, gcp. Hybrid. Profile score: 80/100.
+
+2. Databricks - AI Engineer, AI FDE
+   Apply: https://databricks.com/company/careers/open-positions/job?gh_jid=8878948002
+   Bengaluru, India
+   Posted ~10 days ago. Older than 24h, added to reach the minimum. Salary not disclosed. Experience not stated. Profile matches: ai, llm, machine learning, rag, langchain, pytorch, azure, aws, gcp. Profile score: 58/100.
+
+3. Databricks - Evergreen - AI Engineer, AI FDE
+   Apply: https://databricks.com/company/careers/open-positions/job?gh_jid=8878949002
+   Mumbai, India
+   Posted ~10 days ago. Older than 24h, added to reach the minimum. Salary not disclosed. Experience not stated. Profile matches: ai, machine learning, rag, langchain, pytorch, azure, aws, gcp. Profile score: 34/100.
+
+4. Mongodb - Solutions Architect
+   Apply: https://www.mongodb.com/careers/job/?gh_jid=8484337
+   Hyderabad
+   Posted ~7 days ago. Older than 24h, added to reach the minimum. Salary not disclosed. Experience not stated. Profile matches: ai, azure, aws. Profile score: 26/100.
+
+Where jobs dropped out this run: too_old=5326, title=812, experience_too_low=6, india=175, posting_integrity_warning=3, duplicate=1, reviewer_profile_fit=2, reviewer_excluded=23
+
+Source health alerts (zero jobs for 3 runs): lever/spotify

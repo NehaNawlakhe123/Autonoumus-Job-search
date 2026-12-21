@@ -18,6 +18,7 @@ from jobagent.reviewer import review_candidates
 from jobagent.profile import load_profile, validate_profile
 from jobagent.store import Store
 from jobagent.posting_guard import guard_posting
+from jobagent.outputs import mailer
 
 CFG = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), "..", "config.yaml"), encoding="utf-8"))
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
@@ -334,3 +335,37 @@ def test_digest_is_idempotent(tmp_path):
     assert not store.digest_was_sent("same-digest")
     store.mark_digest_sent("same-digest", "subject", NOW)
     assert store.digest_was_sent("same-digest")
+
+
+def test_mailer_missing_credentials_writes_draft(tmp_path, monkeypatch):
+    monkeypatch.delenv("GMAIL_USER", raising=False)
+    monkeypatch.delenv("GMAIL_APP_PASSWORD", raising=False)
+    draft = tmp_path / "email.txt"
+    monkeypatch.setenv("EMAIL_DRAFT_PATH", str(draft))
+
+    assert mailer.send("navlakhe.17@gmail.com", "Test subject", "Test body") is False
+    text = draft.read_text(encoding="utf-8")
+    assert "To: navlakhe.17@gmail.com" in text
+    assert "Subject: Test subject" in text
+    assert "Test body" in text
+
+
+def test_mailer_smtp_failure_writes_draft(tmp_path, monkeypatch):
+    monkeypatch.setenv("GMAIL_USER", "sender@example.com")
+    monkeypatch.setenv("GMAIL_APP_PASSWORD", "test-password")
+    draft = tmp_path / "smtp-failure.txt"
+    monkeypatch.setenv("EMAIL_DRAFT_PATH", str(draft))
+
+    class BrokenSMTP:
+        def __init__(self, *args, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def login(self, *args):
+            raise mailer.smtplib.SMTPAuthenticationError(535, b"bad credentials")
+
+    monkeypatch.setattr(mailer.smtplib, "SMTP_SSL", BrokenSMTP)
+    assert mailer.send("navlakhe.17@gmail.com", "SMTP test", "Draft fallback") is False
+    assert "Draft fallback" in draft.read_text(encoding="utf-8")
