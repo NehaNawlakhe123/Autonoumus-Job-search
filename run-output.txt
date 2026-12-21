@@ -1,0 +1,2 @@
+collected 6345 jobs from 20 boards; 0 unknown slugs, 0 errors
+funnel: {'too_old': 6134, 'title': 211}  ->  0 eligible, 0 selected

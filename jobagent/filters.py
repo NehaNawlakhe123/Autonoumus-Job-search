@@ -21,7 +21,11 @@ _NOT_FOR_INDIA = [re.compile(p, re.I) for p in (
     r"\bus[- ]only\b", r"united states only", r"\bu\.?s\.? based (?:candidates|only)",
     r"must (?:be )?(?:located|based|reside) in the (?:us|u\.s\.|united states)",
     r"authori[sz]ed to work in the (?:us|u\.s\.|united states)",
-    r"\b(?:eu|europe|uk|canada|emea)[- ]only\b",
+    r"(?:remote|work)\s*[-–]\s*(?:us|u\.s\.|united states)",
+    r"(?:us|united states)[- ](?:only|remote)",
+    r"\bus\s*[-–]\s*remote\b",
+    r"\bremote\s*[-–]\s*us\b",
+    r"(?:united kingdom|uk|canada|europe|eu|emea)[- ](?:only|remote)",
 )]
 
 

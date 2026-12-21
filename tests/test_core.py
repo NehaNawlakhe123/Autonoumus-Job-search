@@ -15,6 +15,7 @@ from jobagent.parsing import LAKH, parse_experience, parse_salary
 from jobagent.select import Candidate, select
 from jobagent.filters import Verdict
 from jobagent.reviewer import review_candidates
+from jobagent.profile import load_profile, validate_profile
 
 CFG = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), "..", "config.yaml"), encoding="utf-8"))
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
@@ -58,10 +59,13 @@ def test_experience(text, expected):
 
 # ---- titles / India ----
 @pytest.mark.parametrize("title,ok", [
+    ("AI Engineer", True),
+    ("Senior Machine Learning Engineer", True),
+    ("Generative AI Developer", True),
     ("Director of Quality Engineering", True),
     ("QA Manager", True), ("Head of QA", True), ("Principal SDET", True),
     ("Test Automation Architect", True), ("Engineering Manager, Quality", True),
-    ("Senior SDET", False), ("QA Intern", False), ("Product Manager", False),
+    ("Senior SDET", True), ("QA Intern", False), ("Product Manager", False),
     ("Junior QA Lead", False), ("Headcount Analyst", False),
 ])
 def test_title(title, ok):
@@ -82,6 +86,9 @@ def J(**kw):
     ("Indianapolis, IN", "", "no"),
     ("Remote", "", "maybe"),
     ("Remote - US", "Must be authorized to work in the United States", "no"),
+    ("US - Remote", "", "no"),
+    ("US Remote", "", "no"),
+    ("India Remote", "", "yes"),
     ("London", "", "no"),
 ])
 def test_india(loc, desc, expected):
@@ -120,14 +127,14 @@ def cand(age, score=1):
 
 def test_strict_window_only_when_enough():
     cfg = {**CFG, "min_results": 2}
-    out = select([cand(1), cand(2), cand(10)], cfg)
-    assert len(out) == 2 and all(c.window == 5 for c in out)
+    out = select([cand(1), cand(2)], cfg)
+    assert len(out) == 2 and all(c.window == 24 for c in out)
 
 
 def test_widens_when_short_but_not_beyond_needed():
     cfg = {**CFG, "min_results": 3}
     out = select([cand(1), cand(10), cand(30), cand(100)], cfg)
-    assert [c.age_hours for c in out] == [1, 10, 30]
+    assert [c.age_hours for c in out] == [1, 10, 30, 100]
 
 
 def test_cap_and_ranking():
@@ -170,8 +177,8 @@ def test_end_to_end_baseline_then_fresh(tmp_path, monkeypatch):
     run1 = agent.run({**CFG, "min_results": 1}, {}, dry_run=True, jobs=[old_undated], now=NOW)
     assert run1 == []                                   # first run: undated jobs are baseline, not news
 
-    new_undated = J(job_id="new", title="Head of QA", posted_at=None, posted_is_reliable=False,
-                    description="Leadership for test automation, Playwright, and Selenium. 12 years experience.")
+    new_undated = J(job_id="new", title="AI Engineer", posted_at=None, posted_is_reliable=False,
+                    description="Python, AI, LLM, RAG, and agentic development. 12 years experience.")
     run2 = agent.run({**CFG, "min_results": 1}, {}, dry_run=True, jobs=[old_undated, new_undated],
                      now=NOW + timedelta(hours=1))
     assert [c.job.job_id for c in run2] == ["new"]      # only the job that appeared since is fresh
@@ -179,7 +186,7 @@ def test_end_to_end_baseline_then_fresh(tmp_path, monkeypatch):
 
 # ---- final profile reviewer ----
 def test_reviewer_accepts_profile_match():
-    job = J(description="Lead test automation using Playwright, Selenium, and API testing. 12 years experience.")
+    job = J(description="Python AI Engineer using LLM, RAG, and API development. 12 years experience.")
     candidate = Candidate(job, evaluate(job, CFG), 2, "posted")
     accepted, funnel = review_candidates([candidate], CFG)
     assert [c.job.job_id for c in accepted] == ["1"]
@@ -210,3 +217,48 @@ def test_reviewer_does_not_readd_hard_filter_rejections():
     accepted, _ = review_candidates([candidate], CFG)
     assert not verdict.ok
     assert accepted == []
+
+
+def test_profile_loads_and_validates():
+    profile = load_profile("profile.yaml")
+    assert validate_profile(profile) == []
+    assert "python" in profile["required_skills"]
+
+
+def test_structured_profile_requires_required_skills():
+    profile = {
+        "required_skills": ["test automation", "quality engineering"],
+        "preferred_skills": ["playwright", "selenium"],
+        "excluded_skills": ["marketing", "sales"],
+    }
+    job = J(description="Marketing leadership using campaign tools.")
+    candidate = Candidate(job, evaluate(job, CFG), 2, "posted")
+    accepted, funnel = review_candidates([candidate], CFG, profile)
+    assert accepted == []
+    assert funnel["reviewer_excluded"] == 1
+
+
+def test_structured_profile_accepts_weighted_match():
+    profile = {
+        "required_skills": ["test automation", "quality engineering"],
+        "preferred_skills": ["playwright", "selenium", "api testing"],
+        "excluded_skills": ["marketing", "sales"],
+    }
+    job = J(description="Head of quality engineering and test automation using Playwright and Selenium.")
+    candidate = Candidate(job, evaluate(job, CFG), 2, "posted")
+    accepted, funnel = review_candidates([candidate], CFG, profile)
+    assert len(accepted) == 1
+    assert accepted[0].reviewer_score > 0
+    assert funnel["reviewer_profile_fit"] == 0
+
+
+def test_reviewer_normalizes_ai_skill_variants():
+    profile = {
+        "required_skills": ["python", "ai", "llm"],
+        "preferred_skills": ["rag", "api development"],
+        "excluded_skills": [],
+    }
+    job = J(description="Python3, Generative AI, LLMs, retrieval-augmented generation, REST APIs.")
+    candidate = Candidate(job, evaluate(job, CFG), 2, "posted")
+    accepted, _ = review_candidates([candidate], CFG, profile)
+    assert len(accepted) == 1

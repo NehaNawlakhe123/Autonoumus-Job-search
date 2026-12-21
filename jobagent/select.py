@@ -18,6 +18,7 @@ class Candidate:
     window: Optional[int] = None
     reviewer_passed: bool = False
     reviewer_reason: str = ""
+    reviewer_score: float = 0.0
     matched_profile_keywords: List[str] = field(default_factory=list)
 
 

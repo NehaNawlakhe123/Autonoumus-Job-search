@@ -1,0 +1,73 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run Job Agent Dry Run",
+			"type": "shell",
+			"command": "C:\\Users\\NEHA\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+			"args": [
+				"-m",
+				"jobagent.main",
+				"--dry-run"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "List Latest Five Jobs",
+			"type": "shell",
+			"command": "C:\\Users\\NEHA\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+			"args": [
+				"-c",
+				"from jobagent.main import load; from jobagent.collectors import collect_all; cfg=load('config.yaml'); companies=load('companies.yaml'); jobs,stats=collect_all(companies,cfg['fx_to_inr']); dated=[j for j in jobs if j.posted_at is not None]; dated.sort(key=lambda j:j.posted_at,reverse=True); print('collected',len(jobs),'dated',len(dated)); [print(f'{i}. {j.posted_at.isoformat()} | {j.company} | {j.title} | {j.location} | {j.url}') for i,j in enumerate(dated[:5],1)]"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "List Latest Five Jobs",
+			"type": "shell",
+			"command": "C:\\Users\\NEHA\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+			"args": [
+				"latest_jobs.py"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "List Latest Five Jobs From Script",
+			"type": "shell",
+			"command": "C:\\Users\\NEHA\\AppData\\Local\\Programs\\Python\\Python313\\python.exe latest_jobs.py",
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Run Job Agent Tests",
+			"type": "shell",
+			"command": "C:\\Users\\NEHA\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+			"args": [
+				"-m",
+				"pytest",
+				"tests",
+				"-q"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$pytest"
+			],
+			"group": "test"
+		},
+		{
+			"label": "List Latest AI Engineer Jobs",
+			"type": "shell",
+			"command": "C:\\Users\\NEHA\\AppData\\Local\\Programs\\Python\\Python313\\python.exe latest_ai_jobs.py",
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

@@ -10,6 +10,7 @@ import yaml
 from . import report
 from .collectors import collect_all, entries
 from .filters import evaluate
+from .profile import load_profile, validate_profile
 from .reviewer import review_candidates
 from .select import Candidate, age_of, select
 from .store import Store
@@ -37,6 +38,12 @@ def run(cfg, companies, dry_run=False, jobs=None, now=None):
         jobs, stats = collect_all(companies, cfg["fx_to_inr"])
     print(f"collected {len(jobs)} jobs from {stats['ok']} boards; "
           f"{len(stats['missing'])} unknown slugs, {len(stats['errors'])} errors")
+
+    profile = load_profile(cfg.get("profile_path", "profile.yaml"))
+    profile_errors = validate_profile(profile)
+    if profile_errors:
+        print("profile validation:", "; ".join(profile_errors))
+
     for e in stats["errors"][:10]:
         print("  error:", e)
 
@@ -70,10 +77,10 @@ def run(cfg, companies, dry_run=False, jobs=None, now=None):
         batch_fp.add(job.fingerprint)
         cands.append(Candidate(job, v, age, basis))
 
-    chosen = select(cands, cfg)
-    chosen, reviewer_funnel = review_candidates(chosen, cfg)
+    reviewed, reviewer_funnel = review_candidates(cands, cfg, profile)
     funnel.update(reviewer_funnel)
-    print(f"funnel: {dict(funnel)}  ->  {len(cands)} eligible, {len(chosen)} reviewer-approved")
+    chosen = select(reviewed, cfg)
+    print(f"funnel: {dict(funnel)}  ->  {len(cands)} eligible, {len(reviewed)} reviewer-approved, {len(chosen)} selected")
     if not chosen:
         return chosen
 

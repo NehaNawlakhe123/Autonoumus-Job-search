@@ -3,29 +3,30 @@
 my_years: 13                    # your years of experience
 salary_floor_lpa: 40            # change anytime
 include_undisclosed_salary: true  # keep jobs that don't show a salary (flagged in the comment)
-exp_stretch_years: 3            # skip roles asking for more than my_years + this
-exp_top_below: 8                # skip roles whose top experience figure is below this (too junior)
+exp_stretch_years: 5            # allow senior and staff roles up to this stretch
+exp_top_below: 6                # do not classify 6+ year specialists as junior
 
 # Used to convert foreign salaries to INR. Update now and then.
 fx_to_inr: {INR: 1, USD: 88, EUR: 95, GBP: 110}
 
 # Freshness
-max_age_hours: 5
+max_age_hours: 24
 fill_to_min: true               # if fewer than min_results, widen the window (never relaxes India/exp/salary rules)
-fallback_windows_hours: [24, 72]
+fallback_windows_hours: [168, 336]
 min_results: 10
 max_results: 50
 
 # Title rules (regex fragments, matched as whole words). A title needs one word from each group.
-title_role_words: ["qa", "quality", "test(?:ing)?", "sdet", "qe", "automation"]
-title_level_words: ["manager", "lead", "head", "director", "principal", "architect", "vp", "vice president", "staff"]
+title_role_words: ["qa", "quality", "test(?:ing)?", "sdet", "qe", "automation", "ai", "artificial intelligence", "machine learning", "ml", "llm", "generative ai", "genai", "agentic", "prompt", "researcher", "scientist", "specialist", "consultant", "solutions", "applied", "forward deployed"]
+title_level_words: ["manager", "lead", "head", "director", "principal", "architect", "engineer", "scientist", "developer", "researcher", "specialist", "consultant", "senior", "sr", "staff", "vp", "vice president"]
 title_exclude_words: ["intern", "internship", "trainee", "junior", "fresher", "graduate"]
 
 # Words from your profile; more hits in the job text = higher rank.
-profile_keywords: ["playwright", "typescript", "selenium", "cypress", "python", "ci/cd", "github actions",
-                   "jenkins", "docker", "kubernetes", "test automation", "test strategy", "quality engineering",
-                   "llm", "ai", "agentic", "api testing", "leadership", "mentoring"]
-min_profile_keyword_hits: 2  # reviewer agent requires at least this many matching profile terms
+profile_keywords: ["python", "machine learning", "artificial intelligence", "llm", "ai", "genai",
+                   "generative ai", "agentic", "rag", "langchain", "tensorflow", "pytorch", "nlp",
+                   "prompt engineering", "api development", "docker", "kubernetes", "fastapi", "azure", "aws", "gcp"]
+min_profile_keyword_hits: 2  # legacy fallback; structured profile uses required/preferred/excluded terms
+profile_path: profile.yaml
 
 # Output
 email_to: navlakhe.17@gmail.com

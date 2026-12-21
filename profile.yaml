@@ -1,0 +1,69 @@
+# Private candidate profile. Add evidence and real details; this file should not contain secrets.
+experience:
+  years: 13
+  stretch_years: 3
+
+identity:
+  name: ""
+  email: ""
+  location: "India"
+
+search:
+  target_titles:
+    - "AI Engineer"
+    - "Senior AI Engineer"
+    - "Machine Learning Engineer"
+    - "Applied AI Engineer"
+    - "Generative AI Engineer"
+    - "LLM Engineer"
+    - "Agentic AI Engineer"
+  locations:
+    - "India"
+  work_modes:
+    - "remote"
+    - "hybrid"
+    - "onsite"
+  salary_floor_lpa: 40
+
+required_skills:
+  - "python"
+  - "ai"
+  - "llm"
+
+preferred_skills:
+  - "machine learning"
+  - "gen(?:erative)? ai"
+  - "agentic"
+  - "rag"
+  - "langchain"
+  - "tensorflow"
+  - "pytorch"
+  - "nlp"
+  - "prompt engineering"
+  - "apis"
+  - "api development"
+  - "docker"
+  - "kubernetes"
+  - "azure"
+  - "aws"
+  - "gcp"
+  - "typescript"
+  - "fastapi"
+  - "vector database"
+
+excluded_skills:
+  - "marketing"
+  - "sales"
+
+excluded_titles:
+  - "intern"
+  - "junior"
+  - "trainee"
+  - "fresher"
+  - "graduate"
+
+deal_breakers:
+  - "must be authorized to work only outside India"
+  - "salary below 40 LPA"
+
+profile_path: profile.yaml
