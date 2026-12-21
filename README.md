@@ -38,6 +38,17 @@ Coming next: LLM scoring and comments, feedback from your Decision column, ghost
 7. **First run.** Actions tab, job-agent, Run workflow (leave dry run ticked) and read the log.
    Then run it again with dry run off. After that it runs by itself every hour.
 
+## Reliability features
+- Jobs are deduplicated by normalized company, title and location across sources.
+- The state database tracks each ATS source and alerts after three consecutive zero-job runs.
+- Job descriptions are checked for hidden instructions, invisible characters and hidden HTML links. The guard is informational and never executes text from a posting.
+- Identical live digests are sent only once, preventing duplicate email/Sheet output after retries.
+- Application lifecycle commands:
+  ```bash
+  python -m jobagent.main --applications
+  python -m jobagent.main --set-status JOB_KEY applied --notes "Submitted"
+  ```
+
 ## Things to know
 - First run is a baseline: jobs with no reliable posted date are remembered but not sent, so you don't get a flood.
   Jobs that carry a real posted date (Lever, Ashby, Greenhouse first-published) are judged by that date.
@@ -45,3 +56,9 @@ Coming next: LLM scoring and comments, feedback from your Decision column, ghost
 - Hourly runs use roughly 700 to 1500 Actions minutes a month; private repos get 2000 free.
 - GitHub can start scheduled runs a few minutes late. That is fine for a 5 hour window.
 - `python -m pytest tests` runs the tests. `python -m jobagent.main --dry-run` prints results without sending anything.
+
+## Phase 2 source: SmartRecruiters
+- Uses the official public SmartRecruiters Posting API with `destination=PUBLIC`.
+- The source is opt-in: add approved company identifiers under `smartrecruiters` in `companies.yaml`.
+- No API key is required for public postings.
+- The agent never uses login, application, internal, or candidate APIs.

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import hashlib
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -10,6 +11,7 @@ import yaml
 from . import report
 from .collectors import collect_all, entries
 from .filters import evaluate
+from .posting_guard import guard_posting
 from .profile import load_profile, validate_profile
 from .reviewer import review_candidates
 from .select import Candidate, age_of, select
@@ -48,6 +50,7 @@ def run(cfg, companies, dry_run=False, jobs=None, now=None):
         print("  error:", e)
 
     store = Store(os.environ.get("STATE_DB", cfg["state_db"]))
+    source_alerts = store.record_source_health(stats.get("sources", {}), now)
     first_run = store.is_empty()
     seen = store.record(jobs, now, baseline_undated=first_run)
     store.prune(now)
@@ -75,7 +78,12 @@ def run(cfg, companies, dry_run=False, jobs=None, now=None):
             funnel["duplicate"] += 1
             continue
         batch_fp.add(job.fingerprint)
-        cands.append(Candidate(job, v, age, basis))
+        candidate = Candidate(job, v, age, basis)
+        guard = guard_posting(job.description)
+        candidate.posting_flags = guard.flags
+        if guard.flags:
+            funnel["posting_integrity_warning"] += 1
+        cands.append(candidate)
 
     reviewed, reviewer_funnel = review_candidates(cands, cfg, profile)
     funnel.update(reviewer_funnel)
@@ -86,16 +94,24 @@ def run(cfg, companies, dry_run=False, jobs=None, now=None):
 
     rows = [report.row(c, cfg, now) for c in chosen]
     subject, body = report.email_text(chosen, cfg, dict(funnel))
+    if source_alerts:
+        body += "\n\nSource health alerts (zero jobs for 3 runs): " + ", ".join(source_alerts)
     if dry_run:
         print("\n" + subject + "\n" + body)
         return chosen
 
     from .outputs import mailer, sheet
+    digest_key = hashlib.sha1((subject + "|" + "|".join(sorted(c.job.key for c in chosen))).encode()).hexdigest()
+    if store.digest_was_sent(digest_key):
+        print("digest skipped: identical live run digest was already sent")
+        return chosen
     if os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON") and os.environ.get("SHEET_ID"):
         sheet.append_rows(rows, cfg["sheet_tab"])
     else:
         print("sheet skipped: GOOGLE_SERVICE_ACCOUNT_JSON / SHEET_ID not set")
     mailer.send(cfg["email_to"], subject, body)
+    store.mark_digest_sent(digest_key, subject, now)
+    store.record_shortlist(chosen, now)
     store.mark_emitted([c.job.key for c in chosen], now)
     return chosen
 
@@ -106,8 +122,25 @@ def cli():
     p.add_argument("--companies", default="companies.yaml")
     p.add_argument("--dry-run", action="store_true", help="print results, write nothing, send nothing")
     p.add_argument("--check-slugs", action="store_true", help="test every company slug and exit")
+    p.add_argument("--applications", action="store_true", help="list tracked applications and exit")
+    p.add_argument("--set-status", nargs=2, metavar=("JOB_KEY", "STATUS"),
+                   help="update an application lifecycle status")
+    p.add_argument("--notes", default="", help="notes used with --set-status")
     a = p.parse_args()
     cfg, companies = load(a.config), load(a.companies)
+    if a.applications or a.set_status:
+        store = Store(os.environ.get("STATE_DB", cfg["state_db"]))
+        if a.applications:
+            for row in store.list_applications():
+                print(" | ".join(str(row.get(key, "") or "") for key in
+                                  ("job_key", "company", "title", "status", "match_score", "notes", "url")))
+        if a.set_status:
+            job_key, status = a.set_status
+            if not store.update_application(job_key, status, a.notes):
+                print(f"unknown job key or not shortlisted: {job_key}")
+            else:
+                print(f"updated {job_key}: {status}")
+        return
     if a.check_slugs:
         check_slugs(companies, cfg["fx_to_inr"])
     else:

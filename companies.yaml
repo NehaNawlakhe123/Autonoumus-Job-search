@@ -26,3 +26,6 @@ ashby:
   - openai
   - linear
   - snowflake
+smartrecruiters:
+  # Add only approved public company identifiers, for example:
+  # - {slug: companyIdentifier, name: Company Name}

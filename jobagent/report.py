@@ -47,6 +47,8 @@ def comment(c: Candidate, cfg: dict) -> str:
         bits.append("Profile matches: " + ", ".join(c.matched_profile_keywords))
     if c.job.workplace:
         bits.append(c.job.workplace)
+    if c.posting_flags:
+        bits.append("Posting integrity warning: " + ", ".join(c.posting_flags))
     if c.reviewer_score:
         bits.append(f"Profile score: {c.reviewer_score:.0f}/100")
     return ". ".join(bits) + "."

@@ -68,6 +68,42 @@
 			"isBackground": false,
 			"problemMatcher": [],
 			"group": "build"
+		},
+		{
+			"label": "Check Email Configuration",
+			"type": "shell",
+			"command": "C:\\Users\\NEHA\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+			"args": [
+				"check_email_config.py"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Remove Email Config Check",
+			"type": "shell",
+			"command": "C:\\Users\\NEHA\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+			"args": [
+				"-c",
+				"from pathlib import Path; Path('check_email_config.py').unlink(missing_ok=True)"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Remove Temporary Check File",
+			"type": "shell",
+			"command": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+			"args": [
+				"-NoProfile",
+				"-Command",
+				"Remove-Item -LiteralPath 'check_email_config.py' -Force -ErrorAction SilentlyContinue"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
 		}
 	]
 }

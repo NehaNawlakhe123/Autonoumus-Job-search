@@ -32,6 +32,18 @@ class Job:
         return hashlib.sha1(f"{self.source}|{self.company}|{self.job_id}".encode()).hexdigest()[:16]
 
     @property
+    def canonical_location(self) -> str:
+        location = _norm(self.location)
+        aliases = (("bengaluru", "bangalore"), ("navi mumbai", "mumbai"),
+                   ("new delhi", "delhi"), ("gurugram", "gurgaon"))
+        for alias, primary in aliases:
+            if alias in location:
+                location = location.replace(alias, primary)
+        if "remote" in location:
+            location = "remote " + location.replace("remote", "").strip()
+        return location
+
+    @property
     def fingerprint(self) -> str:
-        raw = f"{_norm(self.company)}|{_norm(self.title)}|{_norm(self.location)}"
+        raw = f"{_norm(self.company)}|{_norm(self.title)}|{self.canonical_location}"
         return hashlib.sha1(raw.encode()).hexdigest()[:16]

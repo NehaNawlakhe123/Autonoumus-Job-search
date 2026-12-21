@@ -2,9 +2,14 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
-from . import ashby, greenhouse, lever
+from . import ashby, greenhouse, lever, smartrecruiters
 
-FETCHERS = {"greenhouse": greenhouse.fetch, "lever": lever.fetch, "ashby": ashby.fetch}
+FETCHERS = {
+    "greenhouse": greenhouse.fetch,
+    "lever": lever.fetch,
+    "ashby": ashby.fetch,
+    "smartrecruiters": smartrecruiters.fetch,
+}
 
 
 def entries(companies):
@@ -20,7 +25,7 @@ def entries(companies):
 
 def collect_all(companies, rates, workers=8):
     """Returns (jobs, stats). A bad slug (404) or a failing site never stops the run."""
-    jobs, stats = [], {"ok": 0, "missing": [], "errors": []}
+    jobs, stats = [], {"ok": 0, "missing": [], "errors": [], "sources": {}, "format_changes": []}
 
     def work(item):
         ats, e = item
@@ -34,9 +39,12 @@ def collect_all(companies, rates, workers=8):
             label = f"{ats}/{e['slug']}"
             if err is not None:
                 stats["errors"].append(f"{label}: {err}")
+                stats["sources"][label] = {"jobs": 0, "status": "error"}
             elif res is None:
                 stats["missing"].append(label)
+                stats["sources"][label] = {"jobs": 0, "status": "missing"}
             else:
                 stats["ok"] += 1
+                stats["sources"][label] = {"jobs": len(res), "status": "ok"}
                 jobs.extend(res)
     return jobs, stats

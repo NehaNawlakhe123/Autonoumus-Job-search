@@ -20,6 +20,7 @@ class Candidate:
     reviewer_reason: str = ""
     reviewer_score: float = 0.0
     matched_profile_keywords: List[str] = field(default_factory=list)
+    posting_flags: List[str] = field(default_factory=list)
 
 
 def age_of(job: Job, seen: Seen, now: datetime):
